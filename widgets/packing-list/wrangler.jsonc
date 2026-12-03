@@ -15,8 +15,7 @@
     {
       "binding": "DB",
       "database_name": "widget-packing-list",
-      // Placeholder: create the database and paste its id here — see README "One-time Cloudflare setup".
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+      "database_id": "202f1ed7-d349-4a94-8a04-629c819cae57"
     }
   ],
   "ratelimits": [

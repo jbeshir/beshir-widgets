@@ -101,10 +101,8 @@ re-sent on the next change. Pending edits are flushed on `pagehide` (with `keepa
 
 ### One-time Cloudflare setup
 
-The widget's API is **not functional until the D1 database exists**, and until then a deploy
-of this widget fails (`wrangler.jsonc` carries the placeholder `REPLACE_WITH_D1_DATABASE_ID`).
-PR CI is unaffected: it only builds, typechecks and runs the Miniflare-local tests and the
-render/journey gates, none of which read `database_id`. Once:
+The production database has been created and its id is in `wrangler.jsonc`. To recreate it
+(e.g. in another Cloudflare account):
 
 ```bash
 cd widgets/packing-list
@@ -113,7 +111,7 @@ cd widgets/packing-list
 npx wrangler d1 create widget-packing-list
 
 # 2. Paste the returned database_id into wrangler.jsonc → d1_databases[0].database_id,
-#    replacing REPLACE_WITH_D1_DATABASE_ID.
+#    replacing the existing id.
 
 # 3. Create the table.
 npx wrangler d1 execute widget-packing-list --remote --file=./schema.sql
