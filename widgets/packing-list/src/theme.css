@@ -1,0 +1,89 @@
+/* Local, declarative primitives owned by this independently built widget. */
+:root {
+  color-scheme: light dark;
+  --widget-bg: #faf6f0;
+  --widget-panel: #fffdfa;
+  --widget-fg: #20242b;
+  --widget-fg-secondary: #5f574c;
+  --widget-fg-muted: #5f574c;
+  --widget-accent-display: #9d2235;
+  --widget-accent-text: #9d2235;
+  --widget-border: #948468;
+  --widget-focus: #9d2235;
+  --widget-disabled: #756d62;
+  --widget-error: #b91c1c;
+  --widget-warning: #7f5210;
+  --widget-success: #176b4b;
+  --widget-font-identity: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --widget-font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --widget-text-floor: 14px;
+
+  /* Item-state palette (FINDINGS.md §3). Row/chip text stays --widget-fg on every tint (AA + APCA
+     Lc ≥ 75 in both themes). The -accent colours are for icons and borders only (≥ 3:1 on the tint,
+     WCAG 1.4.11) — they are NOT text colours. Colour is never the sole cue: every state also has an
+     icon and a label. */
+  --state-none-bg: var(--widget-panel);
+  --state-none-accent: #5f574c;
+  --state-packed-bg: #cfefd4;
+  --state-packed-accent: #176b4b;
+  --state-confirm-bg: #ffe9a8;
+  --state-confirm-accent: #7a5300;
+  --state-skipped-bg: #dce0e6;
+  --state-skipped-accent: #4a5260;
+  --state-handling-bg: #ffd0cc;
+  --state-handling-accent: #a3161a;
+
+  /* Stacking scale. The App renders one .overlay-root as the last child of the widget root; every
+     floating layer (popover menus, dialogs, toasts) lives there. Toasts sit above dialogs. */
+  --z-sticky: 10;
+  --z-popover: 100;
+  --z-dialog: 200;
+  --z-toast: 300;
+
+  /* Filled controls and floating surfaces. Filled-button text pairs measure ≥ 6:1 in both themes. */
+  --btn-primary-bg: #9d2235;
+  --btn-primary-fg: #fffdfa;
+  --toast-bg: #20242b;
+  --toast-fg: #fffdfa;
+  --overlay-shadow: 0 10px 30px rgba(32, 36, 43, 0.22), 0 2px 6px rgba(32, 36, 43, 0.12);
+  --backdrop: rgba(20, 23, 29, 0.5);
+  --card-shadow: 0 1px 3px rgba(61, 47, 30, 0.07), 0 8px 28px rgba(61, 47, 30, 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --widget-bg: #14171d;
+    --widget-panel: #252a35;
+    --widget-fg: #e9e6e1;
+    --widget-fg-secondary: #d2d7df;
+    --widget-fg-muted: #d2d7df;
+    --widget-accent-display: #efa6b3;
+    --widget-accent-text: #f8cdd5;
+    --widget-border: #6e788c;
+    --widget-focus: #f8cdd5;
+    --widget-disabled: #b5bcc7;
+    --widget-error: #fecaca;
+    --widget-warning: #f7d27a;
+    --widget-success: #86efac;
+
+    --state-none-accent: #d2d7df;
+    --state-packed-bg: #1f4d2b;
+    --state-packed-accent: #86efac;
+    --state-confirm-bg: #5c4a0a;
+    --state-confirm-accent: #ffd166;
+    --state-skipped-bg: #3a3f47;
+    --state-skipped-accent: #c9d1dc;
+    --state-handling-bg: #6b2420;
+    --state-handling-accent: #ffb4ab;
+
+    --btn-primary-bg: #f8cdd5;
+    --btn-primary-fg: #14171d;
+    --toast-bg: #e9e6e1;
+    --toast-fg: #14171d;
+    --overlay-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+    --backdrop: rgba(0, 0, 0, 0.6);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 28px rgba(0, 0, 0, 0.45);
+  }
+}
+
+h1, h2, h3 { font-family: var(--widget-font-identity); }
