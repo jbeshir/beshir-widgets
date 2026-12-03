@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "slug": "packing-list",
+  "title": "Packing List",
+  "description": "A shareable packing checklist with five item states (to do, packed, confirm on exit, skipped, needs handling), live counters, an outstanding-only filter, reusable templates and duplicate-with-reset. Lists are stored online and reached by a private edit link or a read-only share link.",
+  "framework": "preact-vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "dataSources": [
+    {
+      "name": "Bundled starter set",
+      "description": "Original starter packing list (8 groups, 40 items) written for this widget and bundled in src/lib/doc.ts. No external data."
+    }
+  ],
+  "data": {
+    "mode": "static"
+  },
+  "workerName": "widget-packing-list",
+  "hostname": "packing-list.widgets.beshir.org",
+  "embeddable": {
+    "arbitraryParents": true,
+    "recommendedIframe": "<iframe src=\"https://packing-list.widgets.beshir.org\" loading=\"lazy\" style=\"width:100%;height:820px;border:0\"></iframe>"
+  }
+}

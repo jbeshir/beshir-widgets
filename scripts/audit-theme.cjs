@@ -16,6 +16,7 @@ const localThemeWidgets = [
   'image-comparison-table',
   'japanese-verb-tower',
   'labour-burden',
+  'packing-list',
   'pennsic-mapper',
   'pennsic-planner',
   'starfall-reliquary',

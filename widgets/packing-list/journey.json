@@ -1,0 +1,148 @@
+{
+  "matrix": {
+    "viewports": ["mobile:390x844", "tablet:768x1024", "desktop:1280x800"],
+    "schemes": ["light", "dark"]
+  },
+  "states": [
+    {
+      "label": "landing",
+      "steps": [
+        { "eval": "(() => { for (const id of ['landing', 'create-list', 'create-empty', 'device-lists']) { if (!document.querySelector('[data-testid=' + id + ']')) throw new Error('landing is missing ' + id); } })()" }
+      ],
+      "expect": { "state": "ready" }
+    },
+    {
+      "label": "created-list",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=copy-share-link]" },
+        { "eval": "(() => { const e = document.querySelector('[data-testid=edit-link-input]').value; const s = document.querySelector('[data-testid=share-link-input]').value; if (!/#\\/l\\/demo-1\\/secret-1$/.test(e)) throw new Error('edit link wrong: ' + e); if (!/#\\/l\\/demo-1$/.test(s)) throw new Error('share link wrong: ' + s); const n = document.querySelectorAll('[data-testid=item]').length; if (n !== 40) throw new Error('expected the 40-item starter set, got ' + n); if (!document.querySelector('[data-testid=copy-edit-link]')) throw new Error('copy edit link button missing'); if (!document.querySelector('[data-testid=share-panel]').open) throw new Error('share links should be open right after creating a list'); })()" }
+      ],
+      "expect": { "state": "populated" }
+    },
+    {
+      "label": "mixed-states",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "click": ":nth-match([data-testid=item-toggle], 1)" },
+        { "click": ":nth-match([data-testid=item-toggle], 2)" },
+        { "click": ":nth-match([data-testid=item-toggle], 3)" },
+        { "click": ":nth-match([data-testid=item-menu-button], 4)" },
+        { "clickRole": { "role": "menuitemradio", "name": "Confirm on exit" } },
+        { "click": ":nth-match([data-testid=item-menu-button], 5)" },
+        { "clickRole": { "role": "menuitemradio", "name": "Skipped" } },
+        { "click": ":nth-match([data-testid=item-menu-button], 6)" },
+        { "clickRole": { "role": "menuitemradio", "name": "Needs handling" } },
+        { "eval": "(() => { if (document.querySelector('[data-testid=item-menu]')) throw new Error('item menu should close after choosing a state'); const st = [...document.querySelectorAll('[data-testid=item]')].map((e) => e.dataset.state); const n = (s) => st.filter((x) => x === s).length; if (n('packed') !== 3 || n('confirm') !== 1 || n('skipped') !== 1 || n('handling') !== 1) throw new Error('unexpected states: ' + st.slice(0, 8).join(',')); const r = document.querySelector('[data-testid=counter-remaining] .counter-n').textContent.trim(); if (r !== '35') throw new Error('Remaining should be 35 (40 - 3 packed - confirm - skipped), got ' + r); })()" },
+        { "waitFor": "[data-testid=counters]" }
+      ],
+      "expect": { "state": "populated" }
+    },
+    {
+      "label": "outstanding-filter",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "click": ":nth-match([data-testid=item-toggle], 1)" },
+        { "click": ":nth-match([data-testid=item-toggle], 2)" },
+        { "click": ":nth-match([data-testid=item-toggle], 3)" },
+        { "click": ":nth-match([data-testid=item-menu-button], 4)" },
+        { "clickRole": { "role": "menuitemradio", "name": "Confirm on exit" } },
+        { "click": ":nth-match([data-testid=item-menu-button], 5)" },
+        { "clickRole": { "role": "menuitemradio", "name": "Skipped" } },
+        { "click": ":nth-match([data-testid=item-menu-button], 6)" },
+        { "clickRole": { "role": "menuitemradio", "name": "Needs handling" } },
+        { "click": ":nth-match([data-testid=item-toggle], 7)" },
+        { "click": ":nth-match([data-testid=item-toggle], 8)" },
+        { "click": "[data-testid=outstanding-toggle]" },
+        { "eval": "(() => { const li = [...document.querySelectorAll('[data-testid=item]')].find((e) => e.nextElementSibling); const next = li.nextElementSibling.querySelector('[data-testid=item-toggle]'); li.querySelector('[data-testid=item-toggle]').click(); if (document.activeElement !== next) throw new Error('focus should move to the next visible item when one is hidden, got ' + document.activeElement?.outerHTML.slice(0, 80)); })()" },
+        { "eval": "(() => { const t = document.querySelector('[data-testid=outstanding-toggle]'); if (t.getAttribute('aria-checked') !== 'true') throw new Error('switch not checked'); const bad = [...document.querySelectorAll('[data-testid=item]')].filter((e) => e.dataset.state !== 'none' && e.dataset.state !== 'handling'); if (bad.length) throw new Error('filter still shows ' + bad.length + ' non-outstanding items'); if (!document.querySelector('[data-testid=group-done]')) throw new Error('the fully packed Bags group should collapse to All done'); })()" }
+      ],
+      "expect": { "selector": "[data-testid=groups][data-filter=outstanding]" }
+    },
+    {
+      "label": "state-menu-compound",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=copy-share-link]" },
+        { "click": "[data-testid=copy-share-link]" },
+        { "waitFor": "[data-testid=toast]" },
+        { "click": ":nth-match([data-testid=item-menu-button], 1)" },
+        { "waitFor": "[data-testid=item-menu]" },
+        { "eval": "(() => { const menu = document.querySelector('[data-testid=item-menu]'); const toast = document.querySelector('[data-testid=toast]'); if (!toast) throw new Error('toast vanished when the menu opened'); const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight; }; if (!vis(menu)) throw new Error('item menu not visible in the viewport'); if (!vis(toast)) throw new Error('toast not visible in the viewport'); const root = document.querySelector('.overlay-root'); if (!root.contains(menu) || !root.contains(toast)) throw new Error('floating layers must live in the overlay root'); if (root !== root.parentElement.lastElementChild) throw new Error('overlay root must be the last child of the widget root'); const top = (el, x, y) => { const hit = document.elementFromPoint(x, y); return hit && (hit === el || el.contains(hit)); }; const mr = menu.getBoundingClientRect(); const tr = toast.getBoundingClientRect(); const pts = [[mr.left + mr.width / 2, mr.top + 22], [mr.left + mr.width / 2, mr.top + mr.height / 2]]; for (const [x, y] of pts) { if (!(tr.left <= x && x <= tr.right && tr.top <= y && y <= tr.bottom) && !top(menu, x, y)) throw new Error('item menu is covered by other content at ' + Math.round(x) + ',' + Math.round(y) + ': ' + document.elementFromPoint(x, y)?.className); } if (!top(toast, tr.left + tr.width / 2, tr.top + tr.height / 2)) throw new Error('toast is not topmost'); if (tr.left < mr.right && mr.left < tr.right && tr.top < mr.bottom && mr.top < tr.bottom) throw new Error('toast overlaps the item menu'); const z = (el) => Number(getComputedStyle(el).zIndex); if (!(z(toast.parentElement) > z(menu))) throw new Error('toast layer must stack above the popover'); const checked = menu.querySelector('[aria-checked=true]'); if (!checked || document.activeElement !== checked) throw new Error('focus should start on the checked state'); })()" }
+      ],
+      "expect": { "selector": "[data-testid=item-menu]" }
+    },
+    {
+      "label": "duplicate-dialog",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=template-toggle]" },
+        { "click": "[data-testid=template-toggle]" },
+        { "waitFor": "[data-testid=template-badge]" },
+        { "click": "[data-testid=duplicate-list]" },
+        { "waitFor": "[data-testid=duplicate-dialog]" },
+        { "eval": "(() => { const d = document.querySelector('[data-testid=duplicate-dialog]'); if (d.getAttribute('role') !== 'dialog' || d.getAttribute('aria-modal') !== 'true') throw new Error('duplicate dialog is not a modal dialog'); if (!document.querySelector('[data-testid=duplicate-reset]').checked) throw new Error('Reset item states should default on for a template'); const t = document.querySelector('[data-testid=duplicate-title]').value; if (t !== 'Copy of Packing list') throw new Error('title should be prefilled, got ' + t); if (!d.contains(document.activeElement)) throw new Error('focus should move into the dialog'); })()" }
+      ],
+      "expect": { "selector": "[data-testid=duplicate-dialog]" }
+    },
+    {
+      "label": "readonly-view",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=share-link-input]" },
+        { "eval": "location.hash = new URL(document.querySelector('[data-testid=share-link-input]').value).hash" },
+        { "waitFor": "[data-mode=readonly] [data-testid=readonly-badge]" },
+        { "eval": "(() => { if (document.querySelector('[data-testid=item-toggle], [data-testid=item-menu-button], [data-testid=add-item-input], [data-testid=add-group], [data-testid=template-toggle], [data-testid=reset-states], [data-testid=copy-edit-link], [data-testid=save-status]')) throw new Error('read-only view exposes editing controls'); if (document.querySelectorAll('[data-testid=item]').length !== 40) throw new Error('read-only view should list every item'); if (!document.querySelector('[data-testid=copy-share-link]')) throw new Error('share link missing in read-only view'); const h = document.querySelector('.legend-help').textContent; if (!/^Read-only view/.test(h)) throw new Error('read-only hint wrong: ' + h); if (document.querySelector('[data-testid=share-panel]').open) throw new Error('share links should start collapsed in the read-only view'); })()" }
+      ],
+      "expect": { "selector": "[data-mode=readonly]" }
+    },
+    {
+      "label": "empty-list",
+      "steps": [
+        { "click": "[data-testid=create-empty]" },
+        { "waitFor": "[data-testid=empty-list]" },
+        { "eval": "(() => { const card = document.querySelector('[data-testid=empty-list]'); const form = document.querySelector('[data-testid=add-group]'); if (!card.contains(form)) throw new Error('the Add group form should be inside the empty-list card'); for (const el of [card, form]) { const r = el.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) throw new Error('empty-list card and Add group form must be above the fold: ' + el.className + ' bottom ' + Math.round(r.bottom) + ' > ' + innerHeight); } if (document.querySelector('[data-testid=counters], [data-testid=legend]')) throw new Error('counters and key should be hidden while the list has no items'); })()" }
+      ],
+      "expect": { "state": "empty" }
+    },
+    {
+      "label": "empty-group",
+      "steps": [
+        { "click": "[data-testid=create-empty]" },
+        { "waitFor": "[data-mode=edit] [data-testid=add-group-input]" },
+        { "fill": "[data-testid=add-group-input]", "value": "Bags" },
+        { "click": "[data-testid=add-group]" },
+        { "waitFor": "[data-testid=group]" },
+        { "eval": "(() => { const h = document.querySelector('[data-testid=group] .group-name').textContent.trim(); if (h !== 'Bags') throw new Error('group name wrong: ' + h); if (document.documentElement.dataset.widgetState !== 'empty') throw new Error('a list with groups but no items is still empty'); })()" }
+      ],
+      "expect": { "selector": "[data-testid=group-empty]" }
+    },
+    {
+      "label": "save-error",
+      "steps": [
+        { "mockFetch": { "urlPattern": "/\\/api\\/list$/", "method": "POST", "status": 201, "body": { "id": "test-list-01", "editSecret": "edit-secret-01", "rev": 1 } } },
+        { "mockFetch": { "urlPattern": "/\\/api\\/list\\/[^/]+$/", "method": "PUT", "status": 500, "body": { "error": "internal" } } },
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "click": ":nth-match([data-testid=item-toggle], 1)" },
+        { "waitFor": "[data-testid=save-status][data-status=error]" },
+        { "eval": "(() => { if (!document.querySelector('[data-testid=save-retry]')) throw new Error('Retry button missing'); const m = document.querySelector('[data-testid=save-message]').textContent; if (!/Couldn.t save/.test(m)) throw new Error('save error message wrong: ' + m); if (document.querySelector('[data-testid=item]').dataset.state !== 'packed') throw new Error('the local edit should be kept after a failed save'); const pill = getComputedStyle(document.querySelector('[data-testid=save-status]')).color; const err = getComputedStyle(document.querySelector('[data-testid=save-message]')).color; if (pill !== err) throw new Error('Not saved pill should use the error colour, got ' + pill + ' vs ' + err); })()" }
+      ],
+      "expect": { "state": "error" }
+    },
+    {
+      "label": "reset-confirm",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "click": ":nth-match([data-testid=item-toggle], 1)" },
+        { "click": "[data-testid=reset-states]" },
+        { "waitFor": "[data-testid=confirm-dialog]" },
+        { "eval": "(() => { const d = document.querySelector('[data-testid=confirm-dialog]'); if (!d.contains(document.activeElement)) throw new Error('focus should move into the confirm dialog'); if (!document.querySelector('.card').inert) throw new Error('background should be inert while the dialog is open'); })()" }
+      ],
+      "expect": { "selector": "[data-testid=confirm-dialog]" }
+    }
+  ]
+}
