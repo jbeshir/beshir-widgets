@@ -38,19 +38,29 @@ Cloudflare Workers, with a small list API backed by Cloudflare D1.
 - **Saving** — one status area under the title: a pill shows Saving / Saved / Not saved /
   Reloaded (Saved is green, Not saved red, Reloaded amber). When a save fails the reason and
   a *Retry* button appear beside it. If someone else saved first, it says so (no Retry) and
-  loads the latest version.
+  loads the latest version (or, if that load fails, shows an error with Retry). An invalid
+  edit link says so, with no Retry. Leaving a list whose last change couldn't be saved asks
+  first; cancelling stays on the list.
 - **Sharing** — a collapsible *Share links* section holds the private edit link and the
   read-only share link, each with a Copy button. It is open right after you create or
   duplicate a list, collapsed otherwise. Copying shows a toast at the top of the screen. If
   the clipboard is unavailable, the link is selected with a "Link selected — copy it from the field" hint. The read-only
   view (Read-only badge) shows the list without any controls and offers *Duplicate to edit*.
-- **Accessible and responsive** — groups pack into columns (one column on phones), in list
-  order. Item and menu targets are at least 44 px, and every button is at least 44 px on
+- **Kanban board** — from 720 px wide, groups sit side by side as fixed 288 px columns in list
+  order, so adding or removing items never moves other groups. When they don't all fit, the
+  board scrolls sideways inside itself (it is focusable, named *Groups*, so the keyboard can
+  scroll it too). Each column is capped at `max(20rem, 100dvh - 3rem)`; a longer item list
+  scrolls inside its column while the heading, count, ⋯ menu and *Add item* row stay visible
+  (a whole column fits on screen once the page is scrolled to the board).
+  Below 720 px (two columns no longer fit) groups stack full width and the page scrolls.
+- **Accessible and responsive** — Item and menu targets are at least 44 px, and every button is at least 44 px on
   phones and touch screens, except the pointer-only drag handle (28 × 44 px, kept narrow so
   item text keeps its width). Focus rings are always visible. Dialogs trap focus and close
   with Escape or the backdrop. Menus, dialogs and toasts all render in one overlay root with a
   z-index token scale. Light/dark themes, reduced motion, and iframe-ready (auto-height via
-  `postMessage`).
+  `postMessage`). In any iframe the columns use a fixed `36rem` cap instead of the viewport one:
+  the host sizes the frame from the reported height, so a viewport-relative cap would feed
+  back on itself and grow the frame every time.
 - **Offline preview** — opened from `file://` (or with no API), lists live in the page only.
   A note says so.
 
@@ -101,7 +111,15 @@ Edits apply instantly and are saved on a 500 ms debounce, with at most one `PUT`
 edits made meanwhile are coalesced into one follow-up `PUT` with the new rev, so rapid taps
 never conflict with themselves. A 409 (someone else saved first) reloads the server copy and
 shows a conflict notice; a network/5xx failure shows "Couldn't save" with a Retry and is
-re-sent on the next change. Pending edits are flushed on `pagehide` (with `keepalive`).
+re-sent on the next change; 401/403 shows "This edit link isn't valid" with no Retry.
+Pending edits are flushed on `pagehide` / hidden visibility (with `keepalive`). If a `PUT` is
+still in flight at `pagehide`, the latest doc is sent at once (fire-and-forget) against the rev
+that `PUT` will produce (rev + 1), since the usual follow-up may never run during unload. If the
+in-flight `PUT` fails it usually just gets a 409 — but if it failed because exactly one other save
+landed meanwhile, the unload save overwrites that one (last writer wins); this narrow window is
+accepted over losing the edits made during the `PUT`. `close()`/`open()` keep a list whose edit still failed to
+save (the app asks before `discard()`), and `open()` ignores a response that a newer
+`open()`/`close()` has superseded.
 
 ### One-time Cloudflare setup
 

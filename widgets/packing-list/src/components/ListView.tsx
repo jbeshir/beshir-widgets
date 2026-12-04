@@ -141,7 +141,15 @@ export function ListView({ active, status, message }: Props) {
       )}
 
       {doc.groups.length > 0 && (
-        <div class="groups" data-testid="groups" data-filter={outstandingOnly ? 'outstanding' : 'all'}>
+        // On wide screens the board scrolls sideways; focusable so keyboard users can scroll it.
+        <div
+          class="groups"
+          data-testid="groups"
+          data-filter={outstandingOnly ? 'outstanding' : 'all'}
+          role="region"
+          aria-label="Groups"
+          tabIndex={0}
+        >
           {doc.groups.map((g, i) => (
             <GroupCard
               key={g.id}
@@ -202,13 +210,15 @@ const STATUS_TEXT: Record<SaveStatus, { icon: string; text: string }> = {
   saved: { icon: '✓', text: 'Saved' },
   saving: { icon: '…', text: 'Saving' },
   error: { icon: '!', text: 'Not saved' },
+  denied: { icon: '!', text: 'Not saved' },
   conflict: { icon: '↻', text: 'Reloaded' },
 };
 
-/** One status area with a reserved height: the pill, plus the reason (and Retry) when a save failed. */
+/** One status area with a reserved height: the pill, plus the reason (and Retry, unless the edit link
+ * was refused) when a save failed. */
 function SaveStatusSlot({ status, message }: { status: SaveStatus; message: string | null }) {
   const s = STATUS_TEXT[status];
-  const problem = (status === 'error' || status === 'conflict') && message;
+  const problem = (status === 'error' || status === 'denied' || status === 'conflict') && message;
   return (
     <div class={`save-slot save-slot--${status}`}>
       <span class="save-status" role="status" data-testid="save-status" data-status={status}>

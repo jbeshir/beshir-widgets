@@ -9,6 +9,8 @@ import { OverlayContext, OverlayRoot, useOverlayState } from './components/Overl
 
 type Phase = 'landing' | 'loading' | 'list' | 'notfound' | 'error';
 
+const MSG_LEAVE_UNSAVED = 'Your last change couldn’t be saved. Leave this list and lose it?';
+
 function initialPhase(): Phase {
   return parseHash(location.hash).mode === 'landing' ? 'landing' : 'loading';
 }
@@ -22,7 +24,7 @@ export function App() {
   const [devices, setDevices] = useState<DeviceList[]>(() => listDeviceLists());
   const rootRef = useRef<HTMLDivElement>(null);
   const routeSeq = useRef(0);
-  const closing = useRef<Promise<void>>(Promise.resolve()); // the latest listStore.close()
+  const closing = useRef<Promise<boolean>>(Promise.resolve(true)); // the latest listStore.close()
   const overlay = useOverlayState();
 
   // Resolve a route into a phase, loading the list when it isn't already the active one.
@@ -31,10 +33,12 @@ export function App() {
     overlay.api.closeMenu();
     overlay.api.closeDialog();
     if (route.mode === 'landing') {
-      closing.current = listStore.close();
+      const closed = listStore.close();
+      closing.current = closed;
       setPhase('landing');
       setDevices(listDeviceLists());
       setReady(true);
+      if (!(await closed) && seq === routeSeq.current) leaveUnsaved(route);
       return;
     }
     // Let a pending close (which may still be saving) finish first, so reopening the same list reloads it.
@@ -50,8 +54,25 @@ export function App() {
     setPhase('loading');
     const r = await listStore.open(route.id, secret);
     if (seq !== routeSeq.current) return; // a newer navigation won
+    if (!r.ok && r.reason === 'unsaved') {
+      leaveUnsaved(route);
+      return;
+    }
     setPhase(r.ok ? 'list' : r.reason === 'notfound' ? 'notfound' : 'error');
     setReady(true);
+  }
+
+  // Leaving a list whose last edit couldn't be saved: the store kept it, so ask before losing it.
+  function leaveUnsaved(route: Route) {
+    if (confirm(MSG_LEAVE_UNSAVED)) {
+      listStore.discard();
+      void applyRoute(route);
+      return;
+    }
+    // Stay: put the list's URL back (without a new navigation) and show it, error and Retry included.
+    const cur = listStore.getState().active;
+    if (cur?.secret) history.replaceState(null, '', editHash(cur.id, cur.secret));
+    setPhase('list');
   }
 
   useEffect(() => {
@@ -83,7 +104,7 @@ export function App() {
     let state: string;
     if (phase === 'landing') state = createError ? 'error' : 'ready';
     else if (phase === 'loading') state = 'loading';
-    else if (phase !== 'list' || store.status === 'error' || store.status === 'conflict') state = 'error';
+    else if (phase !== 'list' || store.status === 'error' || store.status === 'denied' || store.status === 'conflict') state = 'error';
     else state = active && itemCount(active.doc) > 0 ? 'populated' : 'empty';
     document.documentElement.dataset.widgetState = state;
   }, [phase, store, createError, active]);

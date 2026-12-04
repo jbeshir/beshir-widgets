@@ -10,7 +10,10 @@
 // sends the latest doc with the new rev — so rapid taps never conflict with themselves. A 409 means
 // someone else saved first: the server copy is reloaded and replaces the local doc (status
 // `conflict`). Network/5xx/429 failures keep the edit dirty (status `error`); the next edit or
-// retry() sends it again. flush() runs on pagehide / hidden visibility with `keepalive`.
+// retry() sends it again. 401/403 mean the edit link is invalid (status `denied`, no retry).
+// flush() runs on pagehide / hidden visibility with `keepalive`. Leaving a list whose edit could not
+// be saved does not drop it: close()/open() keep the list active and report it, and the caller asks
+// the user before calling discard().
 //
 // *** Offline-safe networking *** (same contract as pennsic-mapper)
 // The render + journey gates run under `file://` with no network, and the journey harness fails a
@@ -24,7 +27,8 @@
 import { bodyBytes, LIMITS, type ListDoc } from './lib/doc';
 import { rememberDeviceList } from './lib/deviceLists';
 
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
+/** `error` can be retried; `denied` (the edit secret was refused) cannot. */
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error' | 'denied' | 'conflict';
 
 export interface ActiveList {
   id: string;
@@ -41,7 +45,9 @@ export interface StoreState {
   message: string | null;
 }
 
-export type OpenResult = { ok: true } | { ok: false; reason: 'notfound' | 'error' };
+/** `unsaved`: the list being left has an edit that failed to save, so it was kept active (see open()).
+ * `superseded`: another open()/close() was requested meanwhile, so this response was ignored. */
+export type OpenResult = { ok: true } | { ok: false; reason: 'notfound' | 'error' | 'unsaved' | 'superseded' };
 export type CreateResult = { ok: true; id: string; secret: string } | { ok: false; message: string };
 
 // ── backends ─────────────────────────────────────────────────────────────────────────────────
@@ -160,6 +166,8 @@ export const SAVE_DEBOUNCE_MS = 500;
 const MSG_CONFLICT = 'Changed elsewhere — showing the latest version. Your last change may be lost.';
 const MSG_RETRY = 'Couldn’t save — check your connection.';
 const MSG_REJECTED = 'Save rejected.';
+const MSG_DENIED = 'This edit link isn’t valid — changes can’t be saved.';
+const MSG_RELOAD_FAILED = 'Changed elsewhere, and the latest version couldn’t be loaded.';
 
 export class ListStore {
   private state: StoreState = { active: null, status: 'idle', message: null };
@@ -169,11 +177,12 @@ export class ListStore {
   private inflight = false;
   private saving: Promise<void> = Promise.resolve(); // the most recently started save
   private createdIds = new Set<string>();
+  private requestSeq = 0; // bumped by open()/close(); a load that is no longer the latest is ignored
 
   /** `pickBackend` is a test seam; the app always uses the default (Http in production, Memory under file://). */
   constructor(private readonly pickBackend: () => Backend = backend) {
     if (typeof window !== 'undefined') {
-      window.addEventListener('pagehide', () => void this.flush());
+      window.addEventListener('pagehide', () => void this.flush(true));
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') void this.flush();
       });
@@ -193,10 +202,14 @@ export class ListStore {
 
   /** Load a list. With a secret the list is editable (the secret is verified on first save). */
   async open(id: string, secret: string | null): Promise<OpenResult> {
+    const seq = ++this.requestSeq;
     // Await the pending save so reopening the same list (e.g. edit → share view) reads it back.
     await this.leaveActive();
-    this.dirty = false; // anything still unsaved belonged to the list we just left (its status showed the error)
+    if (seq !== this.requestSeq) return { ok: false, reason: 'superseded' };
+    // An edit that still failed to save stays with its list; the caller decides whether to discard().
+    if (this.dirty) return { ok: false, reason: 'unsaved' };
     const r = await this.pickBackend().get(id);
+    if (seq !== this.requestSeq) return { ok: false, reason: 'superseded' }; // an older response, arriving late
     if (!r.ok) return { ok: false, reason: r.status === 404 ? 'notfound' : 'error' };
     const { doc, rev, updatedAt } = r.value;
     this.set({ active: { id, secret, rev, doc, updatedAt }, status: 'idle', message: null });
@@ -260,21 +273,46 @@ export class ListStore {
     void this.save();
   }
 
-  /** Send any pending edit immediately (keepalive so it survives page unload). */
-  async flush(): Promise<void> {
+  /**
+   * Send any pending edit immediately (keepalive so it survives page unload). `unloading` is set on
+   * pagehide: the page is going away, so even edits made while a PUT is in flight must go now.
+   */
+  async flush(unloading = false): Promise<void> {
     this.clearTimer();
+    const cur = this.state.active;
+    if (unloading && this.inflight && this.dirty && cur?.secret) {
+      // The follow-up PUT that would run when the in-flight one returns may never be sent, so send
+      // the latest doc now. The in-flight PUT carries If-Match: rev, so if it succeeds the server will
+      // be at rev + 1 — send against that (with the old rev it could only 409). Fire-and-forget: the
+      // store state is untouched and the edit stays dirty, so if the page survives (bfcache) the
+      // normal follow-up runs and at worst 409s against this save and reloads it.
+      void this.pickBackend().put(cur.id, cur.secret, cur.rev + 1, cur.doc, true);
+      return;
+    }
     await this.save(true);
   }
 
-  /** Back to the landing page: flush pending edits, then drop the active list. */
-  async close(): Promise<void> {
+  /**
+   * Back to the landing page: flush pending edits, then drop the active list. Returns false — and
+   * keeps the list active with its error — when an edit still couldn't be saved; discard() drops it.
+   */
+  async close(): Promise<boolean> {
+    ++this.requestSeq;
     const id = this.state.active?.id;
     await this.leaveActive();
     // Only drop the list we were asked to leave (another may have been opened meanwhile).
     if (this.state.active && this.state.active.id === id) {
-      this.dirty = false;
+      if (this.dirty) return false;
       this.set({ active: null, status: 'idle', message: null });
     }
+    return true;
+  }
+
+  /** Drop the active list and any edit that couldn't be saved (after the user agreed to lose it). */
+  discard(): void {
+    this.clearTimer();
+    this.dirty = false;
+    this.set({ active: null, status: 'idle', message: null });
   }
 
   // ── internal ──────────────────────────────────────────────────────────────────────────────
@@ -317,17 +355,27 @@ export class ListStore {
       // Hold the in-flight lock across the reload so a queued save can't race it.
       const fresh = await this.pickBackend().get(cur.id);
       this.inflight = false;
-      this.dirty = false;
       this.clearTimer();
       if (this.state.active?.id !== cur.id) return;
-      const active = fresh.ok
-        ? { ...this.state.active, doc: fresh.value.doc, rev: fresh.value.rev, updatedAt: fresh.value.updatedAt }
-        : this.state.active;
+      if (!fresh.ok) {
+        // The local doc and rev are still stale: keep the edit pending and offer Retry, which PUTs
+        // again, gets the 409 again and so retries the reload.
+        this.dirty = true;
+        this.set({ ...this.state, status: 'error', message: MSG_RELOAD_FAILED });
+        return;
+      }
+      this.dirty = false;
+      const active = { ...this.state.active, doc: fresh.value.doc, rev: fresh.value.rev, updatedAt: fresh.value.updatedAt };
       this.set({ active, status: 'conflict', message: MSG_CONFLICT });
       return;
     }
 
     this.inflight = false;
+    if (r.status === 401 || r.status === 403) {
+      // The edit secret was refused: retrying can never succeed.
+      this.set({ ...this.state, status: 'denied', message: MSG_DENIED });
+      return;
+    }
     const transient = r.status === 0 || r.status === 429 || r.status >= 500;
     if (transient) this.dirty = true; // keep it pending: the next edit or retry() re-sends it
     this.set({ ...this.state, status: 'error', message: transient ? MSG_RETRY : MSG_REJECTED });
@@ -345,7 +393,7 @@ export class ListStore {
       }
       if (!this.dirty || !this.state.active?.secret) return;
       await this.save(true);
-      if (this.state.status === 'error') return; // transient failure: the error status is shown; stop
+      if (this.state.status === 'error') return; // still unsaved: the error stays shown and `dirty` set
     }
   }
 

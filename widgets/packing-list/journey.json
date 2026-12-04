@@ -133,6 +133,36 @@
       "expect": { "state": "error" }
     },
     {
+      "label": "invalid-link",
+      "steps": [
+        { "mockFetch": { "urlPattern": "/\\/api\\/list$/", "method": "POST", "status": 201, "body": { "id": "test-list-01", "editSecret": "edit-secret-01", "rev": 1 } } },
+        { "mockFetch": { "urlPattern": "/\\/api\\/list\\/[^/]+$/", "method": "PUT", "status": 403, "body": { "error": "forbidden" } } },
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "click": ":nth-match([data-testid=item-toggle], 1)" },
+        { "waitFor": "[data-testid=save-status][data-status=denied]" },
+        { "eval": "(() => { if (document.querySelector('[data-testid=save-retry]')) throw new Error('an invalid edit link must not offer Retry'); const m = document.querySelector('[data-testid=save-message]').textContent; if (!/edit link isn.t valid/.test(m)) throw new Error('invalid link message wrong: ' + m); const pill = getComputedStyle(document.querySelector('[data-testid=save-status]')).color; const err = getComputedStyle(document.querySelector('[data-testid=save-message]')).color; if (pill !== err) throw new Error('Not saved pill should use the error colour'); })()" }
+      ],
+      "expect": { "state": "error" }
+    },
+    {
+      "label": "leave-unsaved",
+      "steps": [
+        { "mockFetch": { "urlPattern": "/\\/api\\/list$/", "method": "POST", "status": 201, "body": { "id": "test-list-01", "editSecret": "edit-secret-01", "rev": 1 } } },
+        { "mockFetch": { "urlPattern": "/\\/api\\/list\\/[^/]+$/", "method": "PUT", "status": 500, "body": { "error": "internal" } } },
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "click": ":nth-match([data-testid=item-toggle], 1)" },
+        { "waitFor": "[data-testid=save-status][data-status=error]" },
+        { "eval": "(() => { window.__leavePrompt = null; window.confirm = (m) => { window.__leavePrompt = m; return false; }; })()" },
+        { "click": "[data-testid=back-to-lists]" },
+        { "eval": "new Promise((resolve, reject) => { const tick = () => { if (window.__leavePrompt !== null) return resolve(); setTimeout(tick, 20); }; tick(); setTimeout(() => reject(new Error('no leave confirmation was shown')), 5000); })" },
+        { "waitFor": "[data-mode=edit] [data-testid=save-status][data-status=error]" },
+        { "eval": "(() => { if (!/couldn.t be saved/.test(window.__leavePrompt)) throw new Error('leave prompt wrong: ' + window.__leavePrompt); if (!/#\\/l\\/test-list-01\\/edit-secret-01$/.test(location.hash)) throw new Error('should stay on the list URL, got ' + location.hash); if (document.querySelector('[data-testid=landing]')) throw new Error('landing should not show after cancelling'); if (document.querySelector('[data-testid=item]').dataset.state !== 'packed') throw new Error('the unsaved edit should be kept'); if (!document.querySelector('[data-testid=save-retry]')) throw new Error('Retry should still be offered'); })()" }
+      ],
+      "expect": { "state": "error" }
+    },
+    {
       "label": "reset-confirm",
       "steps": [
         { "click": "[data-testid=create-list]" },
@@ -159,6 +189,50 @@
         { "eval": "(() => { const d = document.querySelector('.item--dragging'); if (!d || !/Watered Plants/.test(d.textContent)) throw new Error('Watered Plants should be mid-drag'); const line = document.querySelector('[data-drop=before]'); if (!line || !/Fully Charged Battery Pack/.test(line.textContent)) throw new Error('insertion line should sit above Fully Charged Battery Pack, got ' + line?.textContent); })()" }
       ],
       "expect": { "selector": ".item--dragging" }
+    },
+    {
+      "label": "board-layout",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "eval": "(() => { const board = document.querySelector('[data-testid=groups]'); if (board.tabIndex !== 0 || board.getAttribute('role') !== 'region' || board.getAttribute('aria-label') !== 'Groups') throw new Error('board must be a focusable, named region'); const gs = [...document.querySelectorAll('[data-testid=group]')]; if (gs.length !== 8) throw new Error('expected 8 starter groups, got ' + gs.length); const rs = gs.map((g) => g.getBoundingClientRect()); const br = board.getBoundingClientRect(); if (innerWidth >= 720) { if (!(board.scrollWidth > board.clientWidth + 1)) throw new Error('8 columns should overflow the board sideways at ' + innerWidth + 'px'); for (let i = 0; i < rs.length; i++) { if (Math.abs(rs[i].width - 288) > 1) throw new Error('column ' + i + ' width ' + rs[i].width); if (Math.abs(rs[i].top - rs[0].top) > 1) throw new Error('columns must share a top edge'); if (i && !(rs[i].left > rs[i - 1].right)) throw new Error('columns must run left to right in group order'); } const add = document.querySelector('[data-testid=add-group-input]').getBoundingClientRect(); if (add.top < br.bottom - 1) throw new Error('Add group should sit just after the board'); } else { if (board.scrollWidth > board.clientWidth + 1) throw new Error('stacked layout must not scroll sideways'); for (let i = 0; i < rs.length; i++) { if (Math.abs(rs[i].left - br.left) > 1 || Math.abs(rs[i].width - br.width) > 1) throw new Error('group ' + i + ' should be full width when stacked'); if (i && !(rs[i].top > rs[i - 1].bottom)) throw new Error('stacked groups must run top to bottom in group order'); } } })()" }
+      ],
+      "expect": { "selector": "[data-testid=groups]" }
+    },
+    {
+      "label": "board-keyboard",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "eval": "document.querySelector('[data-testid=reset-states]').focus()" },
+        { "press": "Tab" },
+        { "press": "ArrowRight" },
+        { "eval": "new Promise((r) => setTimeout(r, 600)).then(() => { const board = document.querySelector('[data-testid=groups]'); if (document.activeElement !== board) throw new Error('Tab after Reset states should reach the board, got ' + document.activeElement?.outerHTML.slice(0, 80)); const cs = getComputedStyle(board); if (cs.outlineStyle !== 'solid' || parseFloat(cs.outlineWidth) < 2) throw new Error('focused board needs a visible focus ring'); if (innerWidth >= 720 && !(board.scrollLeft > 0)) throw new Error('ArrowRight on the focused board should scroll it sideways'); })" }
+      ],
+      "expect": { "selector": "[data-testid=groups]:focus" }
+    },
+    {
+      "label": "long-group",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "eval": "(async () => { const tick = () => new Promise((r) => setTimeout(r, 30)); const board = document.querySelector('[data-testid=groups]'); const g2 = () => { const r = document.querySelectorAll('[data-testid=group]')[1].getBoundingClientRect(); const b = board.getBoundingClientRect(); return { left: r.left - b.left + board.scrollLeft, top: r.top - b.top }; }; const before = g2(); for (let i = 1; i <= 20; i++) { const input = document.querySelector('[data-testid=add-item-input]'); input.value = 'Extra item ' + i; input.dispatchEvent(new Event('input', { bubbles: true })); await tick(); document.querySelector('[data-testid=add-item-button]').click(); await tick(); } const after = g2(); if (innerWidth >= 720 && (Math.abs(after.left - before.left) > 1 || Math.abs(after.top - before.top) > 1)) throw new Error('adding items to one group moved another'); })()" },
+        { "eval": "(() => { const g = document.querySelector('[data-testid=group]'); const list = g.querySelector('.items'); if (list.querySelectorAll('[data-testid=item]').length !== 26) throw new Error('expected 26 items in the first group, got ' + list.querySelectorAll('[data-testid=item]').length); const gr = g.getBoundingClientRect(); const inside = (el) => { const r = el.getBoundingClientRect(); return r.top >= gr.top - 1 && r.bottom <= gr.bottom + 1; }; if (innerWidth >= 720) { if (!(list.scrollHeight > list.clientHeight + 1)) throw new Error('the long item list should scroll inside its column'); if (gr.height > Math.max(320, innerHeight - 48) + 1) throw new Error('column taller than its cap: ' + gr.height); if (!inside(g.querySelector('.group-head')) || !inside(g.querySelector('[data-testid=add-item-input]'))) throw new Error('head and Add item row must stay inside the capped column'); const short = document.querySelectorAll('[data-testid=group]')[1]; if (short.getBoundingClientRect().height >= gr.height - 1) throw new Error('a short column should only be as tall as its content'); const last = list.lastElementChild.getBoundingClientRect(); const lr = list.getBoundingClientRect(); if (last.bottom > lr.bottom + 1 || last.top < lr.top - 1) throw new Error('the newly added item should be scrolled into view in its column'); list.scrollTop = list.scrollHeight; } else if (list.scrollHeight > list.clientHeight + 1) throw new Error('stacked groups must not scroll inside'); })()" }
+      ],
+      "expect": { "selector": "[data-testid=item]" }
+    },
+    {
+      "label": "state-menu-scrolled-column",
+      "steps": [
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "eval": "(async () => { const tick = () => new Promise((r) => setTimeout(r, 30)); for (let i = 1; i <= 20; i++) { const input = document.querySelector('[data-testid=add-item-input]'); input.value = 'Extra item ' + i; input.dispatchEvent(new Event('input', { bubbles: true })); await tick(); document.querySelector('[data-testid=add-item-button]').click(); await tick(); } const list = document.querySelector('[data-testid=group] .items'); list.scrollTop = list.scrollHeight; await tick(); })()" },
+        { "click": ":nth-match([data-testid=item-menu-button], 24)" },
+        { "waitFor": "[data-testid=item-menu]" },
+        { "eval": "(() => { const menu = document.querySelector('[data-testid=item-menu]'); const list = document.querySelector('[data-testid=group] .items'); if (innerWidth >= 720 && !(list.scrollTop > 0)) throw new Error('the column should be scrolled'); if (!document.querySelector('.overlay-root').contains(menu)) throw new Error('menu must render in the overlay root'); const mr = menu.getBoundingClientRect(); if (mr.top < 0 || mr.top > innerHeight - 100) throw new Error('menu should open in the viewport, top at ' + mr.top); const vb = Math.min(mr.bottom, innerHeight); for (const [x, y] of [[mr.left + 10, mr.top + 10], [mr.right - 10, vb - 10], [mr.left + mr.width / 2, (mr.top + vb) / 2]]) { const hit = document.elementFromPoint(x, y); if (!hit || !menu.contains(hit)) throw new Error('menu clipped or covered at ' + Math.round(x) + ',' + Math.round(y)); } const btn = document.querySelectorAll('[data-testid=item-menu-button]')[23].getBoundingClientRect(); if (Math.abs(mr.top - btn.bottom) > 8 && Math.abs(mr.bottom - btn.top) > 8) throw new Error('menu should sit next to its trigger'); list.scrollTop -= 60; })()" },
+        { "eval": "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => { const mr = document.querySelector('[data-testid=item-menu]').getBoundingClientRect(); const btn = document.querySelectorAll('[data-testid=item-menu-button]')[23].getBoundingClientRect(); if (Math.abs(mr.top - btn.bottom) > 8 && Math.abs(mr.bottom - btn.top) > 8) throw new Error('menu should follow its trigger when the column scrolls'); })" }
+      ],
+      "expect": { "selector": "[data-testid=item-menu]" }
     }
   ]
 }

@@ -46,8 +46,10 @@ export default {
       // /api/*, these normally never reach the Worker, but delegating keeps it correct if they do.
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return new Response('Not found', { status: 404 });
-    } catch {
-      // Defense in depth: never surface a bare runtime error (e.g. a D1 failure) to the client.
+    } catch (err) {
+      // Defense in depth: never surface a bare runtime error (e.g. a D1 failure) to the client,
+      // but log it so it can be diagnosed in the Workers logs.
+      console.error(err);
       return jsonError(500, 'internal_error', 'Unexpected error.');
     }
   },
