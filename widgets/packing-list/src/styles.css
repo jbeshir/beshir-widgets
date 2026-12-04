@@ -437,6 +437,41 @@ details[open] > summary::before { transform: rotate(90deg); }
 .item[data-state='handling'] .item-text { font-weight: 700; }
 .item .icon-btn { align-self: center; }
 
+/* Drag to reorder (edit mode). Only the handle blocks touch scrolling, so the page still scrolls. */
+.item { position: relative; }
+.drag-handle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--widget-fg-secondary);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.drag-handle + .item-main { padding-left: 4px; }
+.drag-handle:hover { color: var(--widget-fg); }
+.item--dragging { z-index: 1; box-shadow: 0 6px 16px rgb(0 0 0 / 0.25); }
+.item--dragging .drag-handle { cursor: grabbing; }
+.item[data-drop]::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  right: -1px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--widget-accent-text);
+  pointer-events: none;
+  z-index: 2; /* above the dragged row, which may cover the gap */
+}
+.item[data-drop='before']::after { top: -6px; }
+.item[data-drop='after']::after { bottom: -6px; }
+
 .chip {
   flex: none;
   display: inline-flex;

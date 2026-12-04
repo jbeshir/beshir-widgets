@@ -1,3 +1,4 @@
+import type { JSX } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import {
   LIMITS,
@@ -15,7 +16,7 @@ import {
   type ItemState,
 } from '../lib/doc';
 import { listStore } from '../store';
-import { MoreIcon, StateIcon } from './Icons';
+import { GripIcon, MoreIcon, StateIcon } from './Icons';
 import { Dialog, MENU_ID, TextDialog, useOverlay, type MenuEntry } from './Overlay';
 
 /** Compact chip labels (the full label is in the accessible name, legend and menu). */
@@ -36,6 +37,16 @@ function Chip({ state }: { state: ItemState }) {
   );
 }
 
+type PointerHandler = (e: JSX.TargetedPointerEvent<HTMLButtonElement>) => void;
+
+/** Pointer handlers for the drag handle, owned by GroupCard (which knows the other rows). */
+export interface DragHandlers {
+  onPointerDown: PointerHandler;
+  onPointerMove: PointerHandler;
+  onPointerUp: PointerHandler;
+  onPointerCancel: PointerHandler;
+}
+
 interface Props {
   item: Item;
   group: Group;
@@ -46,9 +57,15 @@ interface Props {
   onDeleted: () => void;
   /** Set while the outstanding filter is on: moves focus away before the row is hidden. */
   onHidden?: () => void;
+  /** Edit mode: handlers for the drag handle. */
+  drag?: DragHandlers;
+  /** Set while this row is being dragged: its vertical offset from where the drag started. */
+  dragOffset?: number;
+  /** Draw the drop indicator above or below this row. */
+  dropLine?: 'before' | 'after';
 }
 
-export function ItemRow({ item, group, index, groups, editable, onDeleted, onHidden }: Props) {
+export function ItemRow({ item, group, index, groups, editable, onDeleted, onHidden, drag, dragOffset, dropLine }: Props) {
   const overlay = useOverlay();
   const menuBtn = useRef<HTMLButtonElement>(null);
   const ownerId = `item-${item.id}`;
@@ -146,8 +163,30 @@ export function ItemRow({ item, group, index, groups, editable, onDeleted, onHid
     });
   }
 
+  const dragging = dragOffset !== undefined;
   return (
-    <li class="item" data-testid="item" data-state={item.state} data-item-id={item.id}>
+    <li
+      class={dragging ? 'item item--dragging' : 'item'}
+      data-testid="item"
+      data-state={item.state}
+      data-item-id={item.id}
+      data-drop={dropLine}
+      style={dragging ? { transform: `translateY(${dragOffset}px)` } : undefined}
+    >
+      {drag && (
+        // Pointer-only affordance; keyboard users reorder with Move up / Move down in the item menu.
+        <button
+          type="button"
+          class="drag-handle"
+          data-testid="item-drag-handle"
+          tabIndex={-1}
+          aria-label={`Reorder ${item.text}`}
+          aria-description="Drag up or down. With a keyboard, use Move up or Move down in the item menu."
+          {...drag}
+        >
+          <GripIcon />
+        </button>
+      )}
       <button
         type="button"
         class="item-main"
