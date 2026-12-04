@@ -38,7 +38,9 @@ Cloudflare Workers, with a small list API backed by Cloudflare D1.
 - **Saving** — one status area under the title: a pill shows Saving / Saved / Not saved /
   Reloaded (Saved is green, Not saved red, Reloaded amber). When a save fails the reason and
   a *Retry* button appear beside it. If someone else saved first, it says so (no Retry) and
-  loads the latest version.
+  loads the latest version (or, if that load fails, shows an error with Retry). An invalid
+  edit link says so, with no Retry. Leaving a list whose last change couldn't be saved asks
+  first; cancelling stays on the list.
 - **Sharing** — a collapsible *Share links* section holds the private edit link and the
   read-only share link, each with a Copy button. It is open right after you create or
   duplicate a list, collapsed otherwise. Copying shows a toast at the top of the screen. If
@@ -109,7 +111,15 @@ Edits apply instantly and are saved on a 500 ms debounce, with at most one `PUT`
 edits made meanwhile are coalesced into one follow-up `PUT` with the new rev, so rapid taps
 never conflict with themselves. A 409 (someone else saved first) reloads the server copy and
 shows a conflict notice; a network/5xx failure shows "Couldn't save" with a Retry and is
-re-sent on the next change. Pending edits are flushed on `pagehide` (with `keepalive`).
+re-sent on the next change; 401/403 shows "This edit link isn't valid" with no Retry.
+Pending edits are flushed on `pagehide` / hidden visibility (with `keepalive`). If a `PUT` is
+still in flight at `pagehide`, the latest doc is sent at once (fire-and-forget) against the rev
+that `PUT` will produce (rev + 1), since the usual follow-up may never run during unload. If the
+in-flight `PUT` fails it usually just gets a 409 — but if it failed because exactly one other save
+landed meanwhile, the unload save overwrites that one (last writer wins); this narrow window is
+accepted over losing the edits made during the `PUT`. `close()`/`open()` keep a list whose edit still failed to
+save (the app asks before `discard()`), and `open()` ignores a response that a newer
+`open()`/`close()` has superseded.
 
 ### One-time Cloudflare setup
 

@@ -7,8 +7,6 @@ import { cloudflareTest } from '@cloudflare/vitest-pool-workers';
 export default defineConfig({
   plugins: [
     cloudflareTest({
-      singleWorker: true,
-      isolatedStorage: false,
       miniflare: {
         compatibilityDate: '2026-06-01',
         d1Databases: ['DB'],

@@ -249,13 +249,13 @@ h1, h2, h3, p { margin: 0; }
 .badge { color: var(--widget-accent-text); }
 .save-status { color: var(--widget-fg-secondary); }
 .save-status[data-status='saved'], .save-status[data-status='idle'] { color: var(--widget-success); }
-.save-status[data-status='error'] { color: var(--widget-error); }
+.save-status[data-status='error'], .save-status[data-status='denied'] { color: var(--widget-error); }
 .save-status[data-status='conflict'] { color: var(--widget-warning); }
 .save-status-icon { font-weight: 700; }
 /* Reserved-height slot: the pill is always there; a failure adds its reason (and Retry) beside it. */
 .save-slot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 44px; }
 .save-message { font-size: 14px; font-weight: 600; }
-.save-slot--error .save-message { color: var(--widget-error); }
+.save-slot--error .save-message, .save-slot--denied .save-message { color: var(--widget-error); }
 .save-slot--conflict .save-message { color: var(--widget-warning); }
 
 /* ── share ─────────────────────────────────────────────────────────────────────────────── */

@@ -133,6 +133,36 @@
       "expect": { "state": "error" }
     },
     {
+      "label": "invalid-link",
+      "steps": [
+        { "mockFetch": { "urlPattern": "/\\/api\\/list$/", "method": "POST", "status": 201, "body": { "id": "test-list-01", "editSecret": "edit-secret-01", "rev": 1 } } },
+        { "mockFetch": { "urlPattern": "/\\/api\\/list\\/[^/]+$/", "method": "PUT", "status": 403, "body": { "error": "forbidden" } } },
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "click": ":nth-match([data-testid=item-toggle], 1)" },
+        { "waitFor": "[data-testid=save-status][data-status=denied]" },
+        { "eval": "(() => { if (document.querySelector('[data-testid=save-retry]')) throw new Error('an invalid edit link must not offer Retry'); const m = document.querySelector('[data-testid=save-message]').textContent; if (!/edit link isn.t valid/.test(m)) throw new Error('invalid link message wrong: ' + m); const pill = getComputedStyle(document.querySelector('[data-testid=save-status]')).color; const err = getComputedStyle(document.querySelector('[data-testid=save-message]')).color; if (pill !== err) throw new Error('Not saved pill should use the error colour'); })()" }
+      ],
+      "expect": { "state": "error" }
+    },
+    {
+      "label": "leave-unsaved",
+      "steps": [
+        { "mockFetch": { "urlPattern": "/\\/api\\/list$/", "method": "POST", "status": 201, "body": { "id": "test-list-01", "editSecret": "edit-secret-01", "rev": 1 } } },
+        { "mockFetch": { "urlPattern": "/\\/api\\/list\\/[^/]+$/", "method": "PUT", "status": 500, "body": { "error": "internal" } } },
+        { "click": "[data-testid=create-list]" },
+        { "waitFor": "[data-mode=edit] [data-testid=groups]" },
+        { "click": ":nth-match([data-testid=item-toggle], 1)" },
+        { "waitFor": "[data-testid=save-status][data-status=error]" },
+        { "eval": "(() => { window.__leavePrompt = null; window.confirm = (m) => { window.__leavePrompt = m; return false; }; })()" },
+        { "click": "[data-testid=back-to-lists]" },
+        { "eval": "new Promise((resolve, reject) => { const tick = () => { if (window.__leavePrompt !== null) return resolve(); setTimeout(tick, 20); }; tick(); setTimeout(() => reject(new Error('no leave confirmation was shown')), 5000); })" },
+        { "waitFor": "[data-mode=edit] [data-testid=save-status][data-status=error]" },
+        { "eval": "(() => { if (!/couldn.t be saved/.test(window.__leavePrompt)) throw new Error('leave prompt wrong: ' + window.__leavePrompt); if (!/#\\/l\\/test-list-01\\/edit-secret-01$/.test(location.hash)) throw new Error('should stay on the list URL, got ' + location.hash); if (document.querySelector('[data-testid=landing]')) throw new Error('landing should not show after cancelling'); if (document.querySelector('[data-testid=item]').dataset.state !== 'packed') throw new Error('the unsaved edit should be kept'); if (!document.querySelector('[data-testid=save-retry]')) throw new Error('Retry should still be offered'); })()" }
+      ],
+      "expect": { "state": "error" }
+    },
+    {
       "label": "reset-confirm",
       "steps": [
         { "click": "[data-testid=create-list]" },
