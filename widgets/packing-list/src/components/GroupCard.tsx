@@ -171,7 +171,11 @@ export function GroupCard({ group, index, groups, editable, outstandingOnly, can
 
   function submitItem(e: Event) {
     e.preventDefault();
-    if (listStore.edit((d) => addItem(d, group.id, draft))) setDraft('');
+    if (listStore.edit((d) => addItem(d, group.id, draft))) {
+      setDraft('');
+      // A capped column scrolls its list; bring the new last item into view once it renders.
+      requestAnimationFrame(() => listRef.current && (listRef.current.scrollTop = listRef.current.scrollHeight));
+    }
     inputRef.current?.focus();
   }
 

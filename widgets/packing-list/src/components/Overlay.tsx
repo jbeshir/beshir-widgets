@@ -140,21 +140,24 @@ function Menu({ req, onClose }: { req: MenuRequest; onClose: () => void }) {
     // Only on first positioning.
   }, [pos === null]);
 
-  // Outside pointer closes (without stealing focus back); a viewport resize re-positions.
+  // Outside pointer closes (without stealing focus back). A viewport resize, or any scroll (the
+  // board and its columns scroll on their own), re-positions it next to its trigger.
   useEffect(() => {
     function onDown(e: PointerEvent) {
       const t = e.target as Node;
       if (ref.current?.contains(t) || req.anchor.contains(t)) return;
       onClose();
     }
-    function onResize() {
+    function reposition() {
       setLayoutTick((n) => n + 1);
     }
     document.addEventListener('pointerdown', onDown, true);
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', reposition);
+    document.addEventListener('scroll', reposition, true);
     return () => {
       document.removeEventListener('pointerdown', onDown, true);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', reposition);
+      document.removeEventListener('scroll', reposition, true);
     };
   }, [req]);
 

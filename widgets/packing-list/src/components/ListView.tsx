@@ -141,7 +141,15 @@ export function ListView({ active, status, message }: Props) {
       )}
 
       {doc.groups.length > 0 && (
-        <div class="groups" data-testid="groups" data-filter={outstandingOnly ? 'outstanding' : 'all'}>
+        // On wide screens the board scrolls sideways; focusable so keyboard users can scroll it.
+        <div
+          class="groups"
+          data-testid="groups"
+          data-filter={outstandingOnly ? 'outstanding' : 'all'}
+          role="region"
+          aria-label="Groups"
+          tabIndex={0}
+        >
           {doc.groups.map((g, i) => (
             <GroupCard
               key={g.id}

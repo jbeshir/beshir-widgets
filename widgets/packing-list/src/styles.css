@@ -375,19 +375,50 @@ details[open] > summary::before { transform: rotate(90deg); }
 
 /* ── groups ────────────────────────────────────────────────────────────────────────────── */
 
-/* Multi-column: cards pack top-to-bottom like sheet columns, DOM order = group order. */
-.groups { columns: 18rem; column-gap: 16px; }
+/* Kanban board: one fixed-width column per group, side by side in group order, so changing items
+   never moves other groups. When the columns don't fit, the board scrolls sideways inside itself.
+   Each column is capped to the viewport (less room for the board's scrollbar) and its item list
+   scrolls inside, keeping the head and Add item row in view; short columns keep their natural
+   height. In a frame the host sizes us from our reported height, so a viewport-relative cap would
+   feed back on itself: pages in an iframe use a fixed cap instead. */
+.groups {
+  --column-max: max(20rem, calc(100dvh - 3rem));
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  /* Contains the visually hidden labels, which would otherwise escape the scroller's clip. */
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* Room for focus rings, which the scroller would otherwise clip. */
+  padding: 4px 4px 12px;
+  margin: -4px -4px 0;
+}
+.in-iframe .groups { --column-max: 36rem; }
 
 .group {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: none;
   gap: 10px;
-  min-width: 0;
-  margin-bottom: 16px;
-  break-inside: avoid;
+  width: 288px;
+  max-height: var(--column-max);
   padding: 12px;
   border: 1px solid var(--widget-border);
   border-radius: 12px;
   background: var(--widget-bg);
+}
+.group > * { flex: none; }
+.group > .items { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 5px; margin: -5px; }
+
+/* Below 720px two 288px columns no longer fit side by side in the card (720 - 72px of page and
+   card padding = 648px), so a board would show one column and a sliver: stack the groups full
+   width in group order instead, with no inner scrolling, and let the page scroll. */
+@media (max-width: 719.98px) {
+  .groups { display: grid; overflow: visible; padding: 0; margin: 0; }
+  .group { width: auto; max-height: none; }
+  .group > .items { overflow: visible; padding: 0; margin: 0; }
 }
 .group-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .group-name {
