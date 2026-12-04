@@ -215,9 +215,18 @@ export function deleteItem(doc: ListDoc, itemId: string): ListDoc {
 /** Move an item one place up (-1) or down (+1) within its group; no-op at the ends. */
 export function moveItem(doc: ListDoc, itemId: string, delta: -1 | 1): ListDoc {
   const found = findItem(doc, itemId);
+  return found ? moveItemTo(doc, itemId, found.index + delta) : doc;
+}
+
+/** Move an item to position `index` (clamped) within its own group; no-op if it is already there. */
+export function moveItemTo(doc: ListDoc, itemId: string, index: number): ListDoc {
+  const found = findItem(doc, itemId);
   if (!found) return doc;
-  const items = swap(found.group.items, found.index, found.index + delta);
-  return items === found.group.items ? doc : mapGroup(doc, found.group.id, (g) => ({ ...g, items }));
+  const to = Math.max(0, Math.min(index, found.group.items.length - 1));
+  if (to === found.index) return doc;
+  const items = found.group.items.filter((it) => it.id !== itemId);
+  items.splice(to, 0, found.item);
+  return mapGroup(doc, found.group.id, (g) => ({ ...g, items }));
 }
 
 /** Move an item to the end of another group. */

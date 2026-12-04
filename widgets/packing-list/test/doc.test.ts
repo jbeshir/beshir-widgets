@@ -4,6 +4,8 @@ import { describe, it, expect } from 'vitest';
 import {
   counts,
   duplicateDoc,
+  moveItem,
+  moveItemTo,
   moveItemToGroup,
   setState,
   starterDoc,
@@ -108,5 +110,26 @@ describe('moveItemToGroup', () => {
     expect(counts(next)).toEqual(counts(doc));
     expect(moveItemToGroup(doc, 'i2', 'a')).toBe(doc); // same group: no-op
     expect(moveItemToGroup(doc, 'i2', 'missing')).toBe(doc);
+  });
+});
+
+describe('moveItemTo', () => {
+  const ids = (doc: ListDoc) => doc.groups.map((g) => g.items.map((it) => it.id));
+
+  it('moves an item to an index within its own group only', () => {
+    const doc = weekend();
+    expect(ids(moveItemTo(doc, 'i1', 3))).toEqual([['i2', 'i3', 'i4', 'i1', 'i5'], ['i6', 'i7', 'i8', 'i9', 'i10']]);
+    expect(ids(moveItemTo(doc, 'i5', 0))).toEqual([['i5', 'i1', 'i2', 'i3', 'i4'], ['i6', 'i7', 'i8', 'i9', 'i10']]);
+    expect(ids(moveItemTo(doc, 'i2', 99))[0]).toEqual(['i1', 'i3', 'i4', 'i5', 'i2']); // clamped
+    expect(ids(doc)[0]).toEqual(['i1', 'i2', 'i3', 'i4', 'i5']); // input untouched
+  });
+
+  it('returns the same doc when nothing moves', () => {
+    const doc = weekend();
+    expect(moveItemTo(doc, 'i3', 2)).toBe(doc);
+    expect(moveItemTo(doc, 'i1', -1)).toBe(doc);
+    expect(moveItemTo(doc, 'missing', 0)).toBe(doc);
+    expect(moveItem(doc, 'i5', 1)).toBe(doc);
+    expect(ids(moveItem(doc, 'i5', -1))[0]).toEqual(['i1', 'i2', 'i3', 'i5', 'i4']);
   });
 });

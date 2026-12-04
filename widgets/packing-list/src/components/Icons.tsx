@@ -55,3 +55,16 @@ export function MoreIcon() {
     </svg>
   );
 }
+
+export function GripIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false">
+      <circle cx="7" cy="4.5" r="1.6" />
+      <circle cx="13" cy="4.5" r="1.6" />
+      <circle cx="7" cy="10" r="1.6" />
+      <circle cx="13" cy="10" r="1.6" />
+      <circle cx="7" cy="15.5" r="1.6" />
+      <circle cx="13" cy="15.5" r="1.6" />
+    </svg>
+  );
+}

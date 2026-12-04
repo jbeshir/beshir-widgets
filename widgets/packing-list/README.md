@@ -14,7 +14,10 @@ Cloudflare Workers, with a small list API backed by Cloudflare D1.
   an item's row toggles To do ↔ Packed (any other state → Packed). The row's ⋯ button opens a
   menu with the five states (radio items), then *Rename…*, *Move up*, *Move down*,
   *Move to group…* (a dialog with a group picker) and *Delete*. It supports the keyboard
-  fully: arrows, Home/End, Escape, and focus returns to the button.
+  fully: arrows, Home/End, Escape, and focus returns to the button. In edit mode each row also
+  has a grip handle on the left: drag it (mouse or touch) to reorder the item within its group.
+  A line shows where it will land. Only the handle blocks touch scrolling, and *Move up* /
+  *Move down* stay the keyboard path. The read-only view has no handle.
 - **Counters** — Remaining (To do + Needs handling) shown prominently, plus Total, Packed,
   Confirm, Skipped and Needs handling, updated live. The five smaller tiles sit in a
   two- or three-column grid with the last tile spanning two columns, so no cell is left empty.
@@ -43,7 +46,8 @@ Cloudflare Workers, with a small list API backed by Cloudflare D1.
   view (Read-only badge) shows the list without any controls and offers *Duplicate to edit*.
 - **Accessible and responsive** — groups pack into columns (one column on phones), in list
   order. Item and menu targets are at least 44 px, and every button is at least 44 px on
-  phones and touch screens. Focus rings are always visible. Dialogs trap focus and close
+  phones and touch screens, except the pointer-only drag handle (28 × 44 px, kept narrow so
+  item text keeps its width). Focus rings are always visible. Dialogs trap focus and close
   with Escape or the backdrop. Menus, dialogs and toasts all render in one overlay root with a
   z-index token scale. Light/dark themes, reduced motion, and iframe-ready (auto-height via
   `postMessage`).

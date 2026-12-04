@@ -5,12 +5,13 @@ import {
   deleteGroup,
   isOutstanding,
   moveGroup,
+  moveItemTo,
   renameGroup,
   type Group,
 } from '../lib/doc';
 import { listStore } from '../store';
 import { MoreIcon } from './Icons';
-import { ItemRow } from './ItemRow';
+import { ItemRow, type DragHandlers } from './ItemRow';
 import { ConfirmDialog, MENU_ID, TextDialog, useOverlay } from './Overlay';
 
 interface Props {
@@ -30,6 +31,9 @@ export function GroupCard({ group, index, groups, editable, outstandingOnly, can
   const menuBtn = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState('');
+  const listRef = useRef<HTMLUListElement>(null);
+  /** The row being dragged by its handle: pointer offset since pointerdown and the drop slot among the other visible rows. */
+  const [drag, setDrag] = useState<{ id: string; startY: number; dy: number; slot: number } | null>(null);
   const ownerId = `group-${group.id}`;
   const expanded = overlay.openMenuId === ownerId;
   const headingId = `group-h-${group.id}`;
@@ -115,6 +119,56 @@ export function GroupCard({ group, index, groups, editable, outstandingOnly, can
     (toggle ?? headingRef.current)?.focus();
   }
 
+  // ── drag to reorder (within this group) ──
+  // The slot is how many of the other visible rows sit above the pointer. Those rows never move
+  // during a drag (only the dragged row is translated), so their rects are a stable reference.
+  function slotAt(id: string, y: number): number {
+    const rows = [...(listRef.current?.children ?? [])].filter((li) => (li as HTMLElement).dataset.itemId !== id);
+    return rows.filter((li) => {
+      const r = li.getBoundingClientRect();
+      return r.top + r.height / 2 < y;
+    }).length;
+  }
+
+  // Drop position in the full group: before the visible row now at `slot`, else just after the last
+  // visible row (rows hidden by the outstanding filter keep their relative order).
+  function dropIndex(id: string, slot: number): number {
+    const others = group.items.filter((it) => it.id !== id);
+    const shown = visible.filter((it) => it.id !== id);
+    return slot < shown.length ? others.indexOf(shown[slot]) : others.indexOf(shown[shown.length - 1]) + 1;
+  }
+
+  function dragHandlers(id: string): DragHandlers {
+    return {
+      onPointerDown: (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault(); // no text selection or focus shuffle
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        setDrag({ id, startY: e.clientY, dy: 0, slot: slotAt(id, e.clientY) });
+      },
+      onPointerMove: (e) => {
+        if (drag?.id === id) setDrag({ ...drag, dy: e.clientY - drag.startY, slot: slotAt(id, e.clientY) });
+      },
+      onPointerUp: () => {
+        if (drag?.id !== id) return;
+        setDrag(null);
+        // Dropping back in its own slot (the line is hidden) must not shuffle it past rows the filter hides.
+        if (drag.slot !== dragFrom) listStore.edit((d) => moveItemTo(d, id, dropIndex(id, drag.slot)));
+      },
+      onPointerCancel: () => setDrag(null),
+    };
+  }
+
+  // Where to draw the insertion line: hidden when dropping would leave the row where it is.
+  const dragFrom = drag ? visible.findIndex((it) => it.id === drag.id) : -1;
+  const shownOthers = drag ? visible.filter((it) => it.id !== drag.id) : [];
+  const dropLine = (itemId: string): 'before' | 'after' | undefined => {
+    if (!drag || drag.slot === dragFrom) return undefined;
+    if (shownOthers[drag.slot]?.id === itemId) return 'before';
+    if (drag.slot === shownOthers.length && shownOthers[shownOthers.length - 1]?.id === itemId) return 'after';
+    return undefined;
+  };
+
   function submitItem(e: Event) {
     e.preventDefault();
     if (listStore.edit((d) => addItem(d, group.id, draft))) setDraft('');
@@ -160,7 +214,7 @@ export function GroupCard({ group, index, groups, editable, outstandingOnly, can
           All done
         </p>
       ) : (
-        <ul class="items" aria-label={group.name}>
+        <ul class="items" aria-label={group.name} ref={listRef}>
           {visible.map((item) => (
             <ItemRow
               key={item.id}
@@ -171,6 +225,9 @@ export function GroupCard({ group, index, groups, editable, outstandingOnly, can
               editable={editable}
               onDeleted={() => headingRef.current?.focus()}
               onHidden={outstandingOnly ? () => focusAfterHiding(item.id) : undefined}
+              drag={editable ? dragHandlers(item.id) : undefined}
+              dragOffset={drag?.id === item.id ? drag.dy : undefined}
+              dropLine={dropLine(item.id)}
             />
           ))}
         </ul>
